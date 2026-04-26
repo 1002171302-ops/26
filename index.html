@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>משחק זיכרון שווארמה - 30 כרטיסיות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Assistant', sans-serif;
+            background-color: #fffaf0;
+        }
+        .card {
+            perspective: 1000px;
+            height: 90px;
+            cursor: pointer;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-weight: bold;
+            padding: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .card-front {
+            background-color: #ea580c; /* Orange 600 */
+            color: white;
+            font-size: 1.2rem;
+        }
+        .card-back {
+            background-color: white;
+            color: #374151;
+            transform: rotateY(180deg);
+            border: 2px solid #ea580c;
+            font-size: 1rem;
+            line-height: 1.1;
+        }
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card.matched .card-back {
+            background-color: #dcfce7; /* Green 100 */
+            border-color: #22c55e;
+            color: #166534;
+        }
+        .arabic-font {
+            font-family: 'Times New Roman', serif;
+            font-size: 1.3rem;
+            direction: rtl;
+        }
+        /* Grid adjustment for mobile and desktop */
+        #game-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        @media (min-width: 640px) {
+            #game-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen py-6 px-4">
+
+    <div class="max-w-5xl mx-auto">
+        <div class="text-center mb-6">
+            <h1 class="text-4xl font-black text-orange-600 mb-1">שווארמה: אתגר הזיכרון</h1>
+            <p class="text-gray-600">30 כרטיסיות (15 זוגות) מתוך הטקסט</p>
+            
+            <div class="flex justify-center gap-4 mt-4">
+                <div class="bg-white px-3 py-1 rounded-lg shadow-sm border border-orange-200">
+                    <span class="block text-[10px] text-gray-400">זמן</span>
+                    <span id="timer" class="text-lg font-bold text-orange-600">00:00</span>
+                </div>
+                <div class="bg-white px-3 py-1 rounded-lg shadow-sm border border-orange-200">
+                    <span class="block text-[10px] text-gray-400">מהלכים</span>
+                    <span id="moves" class="text-lg font-bold text-orange-600">0</span>
+                </div>
+                <div class="bg-white px-3 py-1 rounded-lg shadow-sm border border-orange-200">
+                    <span class="block text-[10px] text-gray-400">זוגות</span>
+                    <span id="matches" class="text-lg font-bold text-orange-600">0/15</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-grid" class="grid gap-3 mb-8 max-w-4xl mx-auto">
+            <!-- 30 Cards will be injected here -->
+        </div>
+
+        <div id="win-message" class="hidden text-center bg-green-100 border-2 border-green-500 p-8 rounded-2xl shadow-xl max-w-md mx-auto">
+            <h2 class="text-3xl font-bold text-green-700 mb-4">אלופים!</h2>
+            <p class="text-lg text-green-600 mb-6" id="final-stats"></p>
+            <button onclick="initGame()" class="bg-orange-600 hover:bg-orange-700 text-white px-8 py-3 rounded-full font-bold transition-all transform active:scale-95 shadow-lg">שחק שוב</button>
+        </div>
+    </div>
+
+    <script>
+        // 15 pairs = 30 cards
+        const pairs = [
+            { heb: "שווארמה", ara: "شاورما" },
+            { heb: "כבש", ara: "خروف" },
+            { heb: "ירקות", ara: "خضروات" },
+            { heb: "חומוס", ara: "حمص" },
+            { heb: "טחינה", ara: "طحينة" },
+            { heb: "ארוחה", ara: "وجبة" },
+            { heb: "עמבה", ara: "عنبة" },
+            { heb: "שיפוד", ara: "سيخ" },
+            { heb: "רחוב", ara: "شارع" },
+            { heb: "עממית", ara: "شعبية" },
+            { heb: "דוכנים", ara: "بسطات" },
+            { heb: "מסתובב", ara: "دوار" },
+            { heb: "בריאה", ara: "صحية" },
+            { heb: "מזינה", ara: "مغذية" },
+            { heb: "חצילים", ara: "باذنجان" }
+        ];
+
+        let flippedCards = [];
+        let matchedCount = 0;
+        let moves = 0;
+        let timerSeconds = 0;
+        let timerInterval = null;
+        let isGameStarted = false;
+
+        function startTimer() {
+            if (isGameStarted) return;
+            isGameStarted = true;
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                const mins = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+                const secs = (timerSeconds % 60).toString().padStart(2, '0');
+                document.getElementById('timer').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            isGameStarted = false;
+        }
+
+        function initGame() {
+            stopTimer();
+            timerSeconds = 0;
+            moves = 0;
+            matchedCount = 0;
+            flippedCards = [];
+            document.getElementById('timer').innerText = "00:00";
+            document.getElementById('moves').innerText = "0";
+            document.getElementById('matches').innerText = "0/15";
+            document.getElementById('win-message').classList.add('hidden');
+            document.getElementById('game-grid').classList.remove('hidden');
+
+            let deck = [];
+            pairs.forEach((pair, index) => {
+                deck.push({ id: index, text: pair.heb, type: 'heb', pairId: index });
+                deck.push({ id: index + 100, text: pair.ara, type: 'ara', pairId: index });
+            });
+
+            // Fisher-Yates Shuffle
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+
+            deck.forEach(cardData => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.pairId = cardData.pairId;
+                
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front text-2xl">?</div>
+                        <div class="card-back ${cardData.type === 'ara' ? 'arabic-font' : ''}">
+                            ${cardData.text}
+                        </div>
+                    </div>
+                `;
+
+                card.onclick = () => flipCard(card);
+                grid.appendChild(card);
+            });
+        }
+
+        function flipCard(card) {
+            if (flippedCards.length === 2 || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+            startTimer();
+            card.classList.add('flipped');
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                moves++;
+                document.getElementById('moves').innerText = moves;
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            const isMatch = card1.dataset.pairId === card2.dataset.pairId;
+
+            if (isMatch) {
+                setTimeout(() => {
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    matchedCount++;
+                    document.getElementById('matches').innerText = `${matchedCount}/15`;
+                    flippedCards = [];
+                    
+                    if (matchedCount === pairs.length) {
+                        handleWin();
+                    }
+                }, 400);
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                }, 1000);
+            }
+        }
+
+        function handleWin() {
+            stopTimer();
+            setTimeout(() => {
+                document.getElementById('game-grid').classList.add('hidden');
+                document.getElementById('win-message').classList.remove('hidden');
+                const timeStr = document.getElementById('timer').innerText;
+                document.getElementById('final-stats').innerText = `ניצחתם ב-20 המילים תוך ${timeStr} ו-${moves} ניסיונות!`;
+            }, 600);
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
